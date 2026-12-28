@@ -1,9 +1,81 @@
+import hashlib
 import json
+from datetime import time, timedelta
+
 import frappe
-from datetime import timedelta
-from frappe.utils import getdate, get_datetime, add_days, cint, flt, now_datetime
+from frappe.utils import getdate, get_datetime, add_days, cint, now_datetime
+from unified_scheduler.scheduler import (
+    candidate_load_score,
+    effective_task_code_mappings,
+    eligible_employees,
+    employee_preference_rank,
+    find_candidate_slot,
+    resolve_task_mapping,
+    task_duration_hours,
+    task_time_window,
+)
 
 STREAM_ORDER = {"Rent": 0, "Install": 1, "Build": 2, "Maintain": 3}
+DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+SCHEDULER_OPEN = time(7, 30)
+SCHEDULER_CLOSE = time(17, 0)
+
+
+def _get_task_code_mappings():
+    configured = []
+    if frappe.db.exists("DocType", "Scheduler Settings"):
+        settings = frappe.get_cached_doc("Scheduler Settings")
+        configured = settings.get("task_code_mappings") or []
+    return effective_task_code_mappings(configured)
+
+
+def _add_window_pin_fields(task):
+    start = task.get("scheduled_start_dt") or task.get("exp_start_date")
+    day = getdate(start) if start else getdate(now_datetime())
+    window = task_time_window(task, day, task_duration_hours(task), SCHEDULER_OPEN, SCHEDULER_CLOSE)
+    if not window:
+        return
+    for key, value in window.items():
+        task[f"{key}_dt"] = value.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _open_weekdays():
+    weekdays = {name: name != "Sunday" for name in DAY_NAMES}
+    if frappe.db.exists("DocType", "Scheduler Operating Day"):
+        for row in frappe.get_all("Scheduler Operating Day", fields=["day_of_week", "enabled"]):
+            if row.day_of_week:
+                weekdays[row.day_of_week] = cint(row.enabled)
+    return weekdays
+
+
+def _week_start(day):
+    return add_days(day, -day.weekday())
+
+
+def _task_priority_rank(task):
+    priority = str(task.get("priority_tier") or "").upper()
+    return 0 if priority.startswith(("P1", "P2")) else 1
+
+
+def _task_constraint_count(task):
+    return sum(bool(task.get(field)) for field in ("arrival_start_dt", "arrival_end_dt", "hard_start_dt", "hard_finish_dt"))
+
+
+def _stable_tie(*values):
+    return hashlib.sha256("|".join(str(value) for value in values).encode()).hexdigest()
+
+
+def _task_fields():
+    fields = [
+        "name", "subject", "status", "work_stream", "task_code", "priority_tier",
+        "assigned_employee", "assigned_vehicle", "scheduled_vehicle",
+        "scheduled_start_dt", "scheduled_end_dt", "exp_start_date", "exp_end_date",
+        "arrival_start_dt", "arrival_end_dt", "hard_start_dt", "hard_finish_dt",
+        "expected_time", "budgeted_hours", "duration_hrs", "est_travel_mins",
+        "round_trip_mins", "service_zone",
+    ]
+    meta = frappe.get_meta("Task")
+    return [field for field in fields if meta.has_field(field)]
 
 def _log_change(task_name, field_name, old_val, new_val, source_actor="Human UI"):
     if not frappe.db.exists("DocType", "Schedule Change Log"):
@@ -51,7 +123,7 @@ def _apply_guardrails(tasks):
                         warns.append(f"Early Depart (<{ot})")
                     if eff_end.strftime("%H:%M") > ct:
                         warns.append(f"After Hours (>{ct})")
-            veh = t.get("assigned_vehicle")
+            veh = t.get("assigned_vehicle") or t.get("scheduled_vehicle")
             if veh:
                 veh_windows.setdefault(veh, []).append(t)
         t["warnings"] = warns
@@ -78,11 +150,16 @@ def get_dispatch_board_data(start_date=None, end_date=None, tv_mode=0):
         fields=["name", "employee_name", "image"],
         order_by="employee_name asc",
     )
-    fields = ["name", "subject", "status", "work_stream", "assigned_employee", "arrival_start_dt", "arrival_end_dt", "scheduled_start_dt", "scheduled_end_dt", "budgeted_hours", "est_travel_mins", "round_trip_mins", "assigned_vehicle", "service_zone", "rental_reservation", "project"]
+    fields = _task_fields() + ["rental_reservation", "project"]
     all_tasks = frappe.get_all("Task", filters={"status": ["not in", ["Cancelled"]]}, fields=fields, order_by="scheduled_start_dt asc")
+    mappings = _get_task_code_mappings()
     scheduled, unassigned = [], []
     for t in all_tasks:
-        t["work_stream"] = t.get("work_stream") or "Build"
+        task_mapping = resolve_task_mapping(t, mappings)
+        t["task_code"] = task_mapping["task_code"]
+        t["badge_label"] = task_mapping["badge_label"]
+        t["work_stream"] = task_mapping["work_stream"]
+        _add_window_pin_fields(t)
         if not t.get("assigned_employee"):
             if t.get("status") != "Completed":
                 unassigned.append(t)
@@ -99,7 +176,28 @@ def get_dispatch_board_data(start_date=None, end_date=None, tv_mode=0):
     ss = frappe.get_cached_doc("Scheduler Settings") if frappe.db.exists("DocType", "Scheduler Settings") else frappe._dict()
     en = [s for s, f in [("Build","monitor_build"),("Rent","monitor_rent"),("Install","monitor_install"),("Maintain","monitor_maintain")] if cint(ss.get(f) if ss.get(f) is not None else 1)]
     vis = _apply_guardrails([t for t in scheduled if t.get("work_stream") in en])
-    return {"resources": resources, "tasks": vis, "unassigned": [t for t in unassigned if t.get("work_stream") in en], "enabled_streams": en}
+    visible_employee_names = {employee.name for employee in resources}
+    assigned_names = {task.get("assigned_employee") for task in vis} - visible_employee_names
+    if assigned_names:
+        resources.extend(
+            frappe.get_all(
+                "Employee",
+                filters={"name": ["in", list(assigned_names)], "status": "Active"},
+                fields=["name", "employee_name", "image"],
+            )
+        )
+        resources.sort(key=lambda employee: employee.employee_name or "")
+    mapping_rows = [
+        {"task_code": code, "work_stream": mapping["work_stream"], "badge_label": mapping["badge_label"]}
+        for code, mapping in mappings.items()
+    ]
+    return {
+        "resources": resources,
+        "tasks": vis,
+        "unassigned": [t for t in unassigned if t.get("work_stream") in en],
+        "enabled_streams": en,
+        "task_code_mappings": mapping_rows,
+    }
 @frappe.whitelist()
 def apply_schedule_mutation(task_name, updates_dict, source_actor="Human UI"):
     updates = json.loads(updates_dict) if isinstance(updates_dict, str) else (updates_dict or {})
@@ -109,9 +207,9 @@ def apply_schedule_mutation(task_name, updates_dict, source_actor="Human UI"):
             _log_change(task_name, k, doc.get(k), v, source_actor=source_actor)
             doc.set(k, v)
     if updates.get("scheduled_start_dt"):
-        doc.exp_start_date = getdate(updates["scheduled_start_dt"])
+        doc.exp_start_date = get_datetime(updates["scheduled_start_dt"])
     if updates.get("scheduled_end_dt"):
-        doc.exp_end_date = getdate(updates["scheduled_end_dt"])
+        doc.exp_end_date = get_datetime(updates["scheduled_end_dt"])
     doc.save(ignore_permissions=True)
     frappe.db.commit()
     frappe.publish_realtime("rental_schedule_updated")
@@ -120,69 +218,157 @@ def apply_schedule_mutation(task_name, updates_dict, source_actor="Human UI"):
 @frappe.whitelist()
 def auto_schedule_tomorrow_plus(task_names):
     names = json.loads(task_names) if isinstance(task_names, str) else (task_names or [])
-    emps = [e.name for e in frappe.get_all("Employee", filters={"status": "Active", "show_on_default_schedule": 1}, order_by="employee_name asc")]
-    if not emps:
+    names = list(dict.fromkeys(names))
+    employees = frappe.get_all(
+        "Employee",
+        filters={"status": "Active"},
+        fields=["name", "employee_name", "department", "designation", "skill_level"],
+    )
+    if not employees or not names:
+        return {"scheduled": 0}
+
+    open_days = _open_weekdays()
+    if not any(open_days.values()):
         return {"scheduled": 0}
     tmrw = add_days(getdate(now_datetime()), 1)
-    while tmrw.weekday() == 6:
+    while not open_days.get(DAY_NAMES[tmrw.weekday()], False):
         tmrw = add_days(tmrw, 1)
 
-    # Track occupied intervals (sdt, edt) per employee across the week
-    busy = {e: [] for e in emps}
-    for t in frappe.get_all("Task", filters={"assigned_employee": ["in", emps], "status": ["not in", ["Completed", "Cancelled"]]}, fields=["assigned_employee", "scheduled_start_dt", "scheduled_end_dt"]):
-        if t.scheduled_start_dt and t.scheduled_end_dt:
-            busy[t.assigned_employee].append((get_datetime(t.scheduled_start_dt), get_datetime(t.scheduled_end_dt)))
+    mappings = _get_task_code_mappings()
+    fields = _task_fields()
+    tasks = frappe.get_all(
+        "Task",
+        filters={"name": ["in", names], "status": ["not in", ["Completed", "Cancelled"]]},
+        fields=fields,
+    )
+    if not tasks:
+        return {"scheduled": 0}
 
-    scheduled_cnt = 0
-    for idx, tn in enumerate(names):
-        if not frappe.db.exists("Task", tn):
+    selected_names = {task.name for task in tasks}
+    employee_names = [employee.name for employee in employees]
+    existing = frappe.get_all(
+        "Task",
+        filters={"assigned_employee": ["in", employee_names], "status": ["not in", ["Cancelled"]]},
+        fields=fields,
+    )
+    existing = [task for task in existing if task.name not in selected_names]
+    vehicle_tasks = frappe.get_all(
+        "Task",
+        filters={"status": ["not in", ["Completed", "Cancelled"]]},
+        fields=fields,
+    )
+    vehicle_tasks = [task for task in vehicle_tasks if task.name not in selected_names]
+    for task in existing + vehicle_tasks:
+        task_mapping = resolve_task_mapping(task, mappings)
+        task["work_stream"] = task_mapping["work_stream"]
+
+    busy = {employee: [] for employee in employee_names}
+    weekly_load = {}
+    daily_load = {}
+    for task in existing:
+        if not task.scheduled_start_dt or not task.scheduled_end_dt:
             continue
-        doc = frappe.get_doc("Task", tn)
-        hrs = max(1.0, flt(doc.budgeted_hours or 2.0))
-        ws = doc.work_stream or "Build"
-        pref_dt = getdate(doc.scheduled_start_dt) if doc.scheduled_start_dt else tmrw
-        if pref_dt < tmrw or pref_dt.weekday() == 6:
-            pref_dt = tmrw
+        start = get_datetime(task.scheduled_start_dt)
+        end = get_datetime(task.scheduled_end_dt)
+        duration = max(0.0, (end - start).total_seconds() / 3600.0)
+        employee = task.assigned_employee
+        week_key = (employee, _week_start(getdate(start)))
+        day_key = (employee, getdate(start))
+        weekly_load[week_key] = weekly_load.get(week_key, 0.0) + duration
+        daily_load[day_key] = daily_load.get(day_key, 0.0) + duration
+        if task.status != "Completed":
+            busy[employee].append(dict(task))
+
+    tasks = [dict(task) for task in tasks]
+    for task in tasks:
+        mapping = resolve_task_mapping(task, mappings)
+        task["task_code"] = mapping["task_code"]
+        task["work_stream"] = mapping["work_stream"]
+
+    tasks.sort(
+        key=lambda task: (
+            _task_priority_rank(task),
+            -_task_constraint_count(task),
+            -task_duration_hours(task),
+            _stable_tie(task.get("name")),
+        )
+    )
+    scheduled_cnt = 0
+    for task in tasks:
+        duration = task_duration_hours(task)
+        stream = task["work_stream"]
+        crew = eligible_employees(employees, stream)
+        if not crew:
+            continue
+
+        preferred_start = task.get("exp_start_date") or task.get("scheduled_start_dt")
+        preferred_dt = get_datetime(preferred_start) if preferred_start else get_datetime(tmrw)
+        preferred_day = max(getdate(preferred_dt), tmrw)
+        hard_start = get_datetime(task.get("hard_start_dt")) if task.get("hard_start_dt") else None
+        if hard_start and getdate(hard_start) > preferred_day:
+            preferred_day = getdate(hard_start)
+        candidate_days = []
+        for day_offset in range(7):
+            candidate_day = add_days(preferred_day, day_offset)
+            if open_days.get(DAY_NAMES[candidate_day.weekday()], False):
+                candidate_days.append(candidate_day)
 
         best = None
-        for day_off in range(5):
-            cand_day = add_days(pref_dt, day_off)
-            if cand_day.weekday() == 6:
-                continue
-            for emp in emps:
-                day_slots = sorted([iv for iv in busy[emp] if getdate(iv[0]) == cand_day], key=lambda x: x[0])
-                if not day_slots:
-                    start_hr = 8.5 if ws in ("Install", "Maintain") else 8.0
-                    sdt = get_datetime(f"{cand_day} 00:00:00") + timedelta(hours=start_hr)
-                    trv = 0
-                else:
-                    last_end = day_slots[-1][1]
-                    trv = 25 if ws in ("Install", "Maintain") else 0
-                    sdt = last_end + timedelta(minutes=(trv if trv else 30))
-                edt = sdt + timedelta(hours=hrs)
-                if edt.hour + (edt.minute / 60.0) <= 17.5:
-                    score = (day_off * 100) + len(day_slots) * 10 + emps.index(emp) * 0.01
-                    if best is None or score < best[0]:
-                        best = (score, emp, sdt, edt, trv, len(day_slots) == 0)
-            if best:
+        for day_offset, candidate_day in enumerate(candidate_days):
+            day_best = None
+            for employee in crew:
+                employee_name = employee.name
+                day_tasks = busy[employee_name]
+                slot = find_candidate_slot(
+                    task,
+                    candidate_day,
+                    duration,
+                    day_tasks,
+                    vehicle_tasks,
+                    opening=SCHEDULER_OPEN,
+                    closing=SCHEDULER_CLOSE,
+                )
+                if not slot:
+                    continue
+                week_key = (employee_name, _week_start(candidate_day))
+                day_key = (employee_name, candidate_day)
+                role_rank = employee_preference_rank(employee, stream, task.get("priority_tier"))
+                time_delta = abs((slot["scheduled_start_dt"] - preferred_dt).total_seconds()) if preferred_start else 0
+                tie = (day_offset, time_delta, _stable_tie(task.get("name"), employee_name, candidate_day))
+                score = candidate_load_score(
+                    weekly_load.get(week_key, 0.0),
+                    daily_load.get(day_key, 0.0),
+                    role_rank,
+                    tie,
+                )
+                if day_best is None or score < day_best[0]:
+                    day_best = (score, employee_name, candidate_day, slot)
+            if day_best:
+                best = day_best
                 break
 
         if not best:
             continue
-        _, emp, sdt, edt, trv, is_first = best
-        upd = {
-            "assigned_employee": emp,
-            "scheduled_start_dt": sdt.strftime("%Y-%m-%d %H:%M:%S"),
-            "scheduled_end_dt": edt.strftime("%Y-%m-%d %H:%M:%S"),
-            "est_travel_mins": trv,
+        _, employee_name, candidate_day, slot = best
+        start = slot["scheduled_start_dt"]
+        end = slot["scheduled_end_dt"]
+        updates = {
+            "assigned_employee": employee_name,
+            "scheduled_start_dt": start.strftime("%Y-%m-%d %H:%M:%S"),
+            "scheduled_end_dt": end.strftime("%Y-%m-%d %H:%M:%S"),
+            "est_travel_mins": slot["travel_before_mins"],
         }
-        # Embed soft-start arrival window on unpinned first-of-day tasks (including FAB Build batches!)
-        if is_first and not getattr(doc, "hard_start_dt", None):
-            arr_s = sdt - timedelta(minutes=60 if ws == "Build" else 30)
-            upd["arrival_start_dt"] = arr_s.strftime("%Y-%m-%d %H:%M:%S")
-            upd["arrival_end_dt"] = sdt.strftime("%Y-%m-%d %H:%M:%S")
-        apply_schedule_mutation(tn, upd, source_actor="System Rule")
-        busy[emp].append((sdt, edt))
+        apply_schedule_mutation(task["name"], updates, source_actor="System Rule")
+
+        assigned_task = dict(task)
+        assigned_task.update(updates)
+        busy[employee_name].append(assigned_task)
+        if assigned_task.get("assigned_vehicle") or assigned_task.get("scheduled_vehicle"):
+            vehicle_tasks.append(assigned_task)
+        week_key = (employee_name, _week_start(candidate_day))
+        day_key = (employee_name, candidate_day)
+        weekly_load[week_key] = weekly_load.get(week_key, 0.0) + duration
+        daily_load[day_key] = daily_load.get(day_key, 0.0) + duration
         scheduled_cnt += 1
     return {"scheduled": scheduled_cnt}
 

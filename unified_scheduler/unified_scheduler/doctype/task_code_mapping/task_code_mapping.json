@@ -1,0 +1,32 @@
+{
+  "doctype": "DocType",
+  "module": "Unified Scheduler",
+  "custom": 0,
+  "engine": "InnoDB",
+  "name": "Task Code Mapping",
+  "istable": 1,
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "task_code",
+      "label": "Task Code",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "work_stream",
+      "label": "Work Stream",
+      "fieldtype": "Select",
+      "options": "Build\nInstall\nMaintain\nRent",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "badge_label",
+      "label": "Badge Label",
+      "fieldtype": "Data",
+      "in_list_view": 1
+    }
+  ]
+}

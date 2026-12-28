@@ -5,6 +5,9 @@ app_description = "A planning scheduler app for Build, Install, Maintain and Ren
 app_email = "kendal.scott@gmail.com"
 app_license = "gpl-3.0"
 
+after_install = "unified_scheduler.setup.install.after_install"
+after_migrate = "unified_scheduler.setup.install.after_migrate"
+
 # Apps
 # ------------------
 

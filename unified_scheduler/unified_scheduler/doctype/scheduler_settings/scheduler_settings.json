@@ -13,6 +13,12 @@
       "options": "Scheduler Operating Day"
     },
     {
+      "fieldname": "task_code_mappings",
+      "label": "Task Code Mappings",
+      "fieldtype": "Table",
+      "options": "Task Code Mapping"
+    },
+    {
       "fieldname": "sec_sectors",
       "label": "Monitored Sectors",
       "fieldtype": "Section Break"
