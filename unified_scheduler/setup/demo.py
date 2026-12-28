@@ -48,17 +48,161 @@ def seed_demo_data(preset="All 4 Combined", crew_size=None):
 @frappe.whitelist()
 def delete_demo_data():
     frappe.only_for("System Manager")
-    ts = frappe.get_all("Task", filters={"idempotency_key": ["like", "DEMO-V%"]}, pluck="name")
-    for t in ts:
-        frappe.db.delete("Schedule Change Log", {"task": t})
-        frappe.delete_doc("Task", t, force=1, ignore_permissions=True)
-    for code, _, _ in EXTRA:
-        eid = frappe.db.get_value("Employee", {"employee_number": code}, "name")
-        if eid:
-            frappe.db.set_value("Employee", eid, "show_on_default_schedule", 0, update_modified=False)
+    project_names = set()
+    if frappe.db.exists("DocType", "Project"):
+        project_filters = []
+        for field in ["name", "project_name"]:
+            if frappe.db.has_column("Project", field):
+                project_filters.extend(
+                    [[field, "like", pattern] for pattern in ("%DEMO%", "%TEST%")]
+                )
+        if project_filters:
+            project_names.update(
+                frappe.get_all("Project", or_filters=project_filters, pluck="name")
+            )
+
+    reservation_names = []
+    reservation_projects = []
+    if frappe.db.exists("DocType", "Rental Reservation"):
+        reservation_filters = []
+        if frappe.db.has_column("Rental Reservation", "is_demo_data"):
+            reservation_filters.append(["is_demo_data", "=", 1])
+        reservation_filters.extend(
+            [["name", "like", pattern] for pattern in ("%DEMO%", "%TEST%")]
+        )
+        reservation_names = frappe.get_all(
+            "Rental Reservation",
+            or_filters=reservation_filters,
+            pluck="name",
+        )
+        if reservation_names and frappe.db.has_column("Rental Reservation", "project"):
+            reservation_projects = frappe.get_all(
+                "Rental Reservation",
+                filters={"name": ["in", reservation_names]},
+                pluck="project",
+            )
+            project_names.update(name for name in reservation_projects if name)
+
+    employee_filters = []
+    for field in ["employee_number", "employee_name", "first_name", "last_name"]:
+        if frappe.db.has_column("Employee", field):
+            employee_filters.extend(
+                [[field, "like", pattern] for pattern in ("%DEMO%", "%TEST%")]
+            )
+    if frappe.db.has_column("Employee", "employee_number"):
+        employee_filters.extend(
+            [["employee_number", "=", code] for code, _, _ in EXTRA]
+        )
+    employee_names = (
+        frappe.get_all("Employee", or_filters=employee_filters, pluck="name")
+        if employee_filters
+        else []
+    )
+
+    task_filters = []
+    for field, pattern in [
+        ("idempotency_key", "DEMO-V%"),
+        ("idempotency_key", "%DEMO%"),
+        ("idempotency_key", "%TEST%"),
+        ("subject", "%DEMO%"),
+        ("subject", "%TEST%"),
+        ("project", "%DEMO%"),
+        ("project", "%TEST%"),
+    ]:
+        if frappe.db.has_column("Task", field):
+            task_filters.append([field, "like", pattern])
+    if project_names and frappe.db.has_column("Task", "project"):
+        task_filters.append(["project", "in", list(project_names)])
+    if employee_names and frappe.db.has_column("Task", "assigned_employee"):
+        task_filters.append(["assigned_employee", "in", employee_names])
+    if reservation_names and frappe.db.has_column("Task", "rental_reservation"):
+        task_filters.append(["rental_reservation", "in", reservation_names])
+    tasks = (
+        frappe.get_all("Task", or_filters=task_filters, pluck="name")
+        if task_filters
+        else []
+    )
+    for name in tasks:
+        if frappe.db.exists("DocType", "Schedule Change Log"):
+            frappe.db.delete("Schedule Change Log", {"task": name})
+        project = frappe.db.get_value("Task", name, "project")
+        if project and not frappe.db.exists("Project", project):
+            frappe.db.set_value("Task", name, "project", None, update_modified=False)
+        frappe.delete_doc(
+            "Task",
+            name,
+            force=True,
+            ignore_permissions=True,
+            delete_permanently=True,
+        )
+
+    rental_result = {}
+    if "equipment_rental" in frappe.get_installed_apps():
+        purge_rental_demo_data = frappe.get_attr(
+            "equipment_rental.demo.purge_rental_demo_data"
+        )
+        rental_result = purge_rental_demo_data(silent=True)
+
+    deleted_projects = rental_result.get("projects", 0)
+    if frappe.db.exists("DocType", "Rental Reservation"):
+        for name in reservation_names:
+            if not frappe.db.exists("Rental Reservation", name):
+                continue
+            doc = frappe.get_doc("Rental Reservation", name)
+            if getattr(doc, "docstatus", 0) == 1:
+                doc.cancel()
+            frappe.delete_doc(
+                "Rental Reservation",
+                name,
+                force=True,
+                ignore_permissions=True,
+                delete_permanently=True,
+            )
+
+    if frappe.db.exists("DocType", "Project"):
+        project_names.update(
+            frappe.get_all(
+                "Project",
+                or_filters=[
+                    [field, "like", pattern]
+                    for field in ["name", "project_name"]
+                    if frappe.db.has_column("Project", field)
+                    for pattern in ("%DEMO%", "%TEST%")
+                ],
+                pluck="name",
+            )
+        )
+        for name in project_names:
+            if frappe.db.exists("Project", name):
+                frappe.delete_doc(
+                    "Project",
+                    name,
+                    force=True,
+                    ignore_permissions=True,
+                    delete_permanently=True,
+                )
+                deleted_projects += 1
+
+    for name in employee_names:
+        if not frappe.db.exists("Employee", name):
+            continue
+        frappe.delete_doc(
+            "Employee",
+            name,
+            force=True,
+            ignore_permissions=True,
+            delete_permanently=True,
+        )
+
     frappe.db.set_single_value("Scheduler Settings", {"demo_data_installed": 0, "demo_prompt_dismissed": 1})
     frappe.db.commit()
-    return {"status": "ok", "deleted": len(ts)}
+    return {
+        "status": "ok",
+        "deleted": len(tasks),
+        "deleted_projects": deleted_projects,
+        "deleted_employees": len(employee_names),
+        "rental_data": rental_result,
+    }
 
 @frappe.whitelist()
 def dismiss_demo_prompt():
