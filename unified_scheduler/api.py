@@ -21,6 +21,53 @@ def _log_change(task_name, field_name, old_val, new_val, source_actor="Human UI"
     except Exception:
         pass
 
+def _apply_guardrails(tasks):
+    op_days = {}
+    if frappe.db.exists("DocType", "Scheduler Operating Day"):
+        for r in frappe.get_all("Scheduler Operating Day", fields=["*"]):
+            op_days[r.day_of_week] = r
+    dow_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    veh_windows = {}
+    for t in tasks:
+        warns = []
+        if t.get("scheduled_start_dt") and t.get("scheduled_end_dt") and t.get("status") != "Completed":
+            sdt, edt = get_datetime(t["scheduled_start_dt"]), get_datetime(t["scheduled_end_dt"])
+            arr_dt = get_datetime(t["arrival_start_dt"]) if t.get("arrival_start_dt") else sdt
+            ws = t.get("work_stream") or ""
+            is_rent = ws == "Rent" and "AWAITING RETURN" not in (t.get("subject") or "").upper()
+            in_mins = int(round((t.get("round_trip_mins") or 60) / 2)) if is_rent else int(t.get("est_travel_mins") or 0)
+            soft_mins = int((sdt - arr_dt).total_seconds() / 60) if arr_dt < sdt else 0
+            eff_start = arr_dt - timedelta(minutes=in_mins)
+            eff_end = edt + timedelta(minutes=(soft_mins if is_rent else 0))
+            t["_eff_s"], t["_eff_e"] = eff_start, eff_end
+            rule = op_days.get(dow_names[sdt.weekday()])
+            if rule:
+                if not cint(rule.get("enabled") if rule.get("enabled") is not None else rule.get("is_open", 1)):
+                    warns.append("Closed Day")
+                else:
+                    ot = str((rule.get("start_time") or rule.get("open_time")) or "07:30:00")[:5]
+                    ct = str((rule.get("end_time") or rule.get("close_time")) or "16:00:00")[:5]
+                    if eff_start.strftime("%H:%M") < ot:
+                        warns.append(f"Early Depart (<{ot})")
+                    if eff_end.strftime("%H:%M") > ct:
+                        warns.append(f"After Hours (>{ct})")
+            veh = t.get("assigned_vehicle")
+            if veh:
+                veh_windows.setdefault(veh, []).append(t)
+        t["warnings"] = warns
+    for veh, vtasks in veh_windows.items():
+        vtasks.sort(key=lambda x: x.get("_eff_s") or now_datetime())
+        for i in range(1, len(vtasks)):
+            prev, curr = vtasks[i - 1], vtasks[i]
+            if prev.get("_eff_e") and curr.get("_eff_s") and curr["_eff_s"] < prev["_eff_e"]:
+                if f"Truck Clash ({veh})" not in prev["warnings"]:
+                    prev["warnings"].append(f"Truck Clash ({veh})")
+                if f"Truck Clash ({veh})" not in curr["warnings"]:
+                    curr["warnings"].append(f"Truck Clash ({veh})")
+    for t in tasks:
+        t.pop("_eff_s", None); t.pop("_eff_e", None)
+    return tasks
+
 @frappe.whitelist()
 def get_dispatch_board_data(start_date=None, end_date=None, tv_mode=0):
     s_dt = getdate(start_date) if start_date else getdate(now_datetime())
@@ -31,7 +78,7 @@ def get_dispatch_board_data(start_date=None, end_date=None, tv_mode=0):
         fields=["name", "employee_name", "image"],
         order_by="employee_name asc",
     )
-    fields = ["name", "subject", "status", "work_stream", "assigned_employee", "arrival_start_dt", "arrival_end_dt", "scheduled_start_dt", "scheduled_end_dt", "budgeted_hours", "est_travel_mins", "service_zone", "rental_reservation", "project"]
+    fields = ["name", "subject", "status", "work_stream", "assigned_employee", "arrival_start_dt", "arrival_end_dt", "scheduled_start_dt", "scheduled_end_dt", "budgeted_hours", "est_travel_mins", "round_trip_mins", "assigned_vehicle", "service_zone", "rental_reservation", "project"]
     all_tasks = frappe.get_all("Task", filters={"status": ["not in", ["Cancelled"]]}, fields=fields, order_by="scheduled_start_dt asc")
     scheduled, unassigned = [], []
     for t in all_tasks:
@@ -43,7 +90,7 @@ def get_dispatch_board_data(start_date=None, end_date=None, tv_mode=0):
         sdt = getdate(t["scheduled_start_dt"]) if t.get("scheduled_start_dt") else None
         edt = getdate(t["scheduled_end_dt"]) if t.get("scheduled_end_dt") else sdt
         td = getdate(now_datetime())
-        ov = bool(sdt and sdt < td and t.get("status") != "Completed" and (sdt >= add_days(td, -2) or "AWAITING RETURN" in (t.get("subject") or "").upper()))
+        ov = bool(sdt and sdt < td and t.get("status") != "Completed" and not (t.get("subject") or "").upper().startswith("QUO") and (sdt >= add_days(td, -2) or "AWAITING RETURN" in (t.get("subject") or "").upper()))
         t["is_overdue"] = int(ov)
         if sdt and ((sdt <= e_dt and (edt or sdt) >= s_dt) or (ov and s_dt <= td <= e_dt)):
             scheduled.append(t)
@@ -51,7 +98,8 @@ def get_dispatch_board_data(start_date=None, end_date=None, tv_mode=0):
     unassigned.sort(key=lambda x: (STREAM_ORDER.get(x.get("work_stream"), 9), str(x.get("scheduled_start_dt") or "")))
     ss = frappe.get_cached_doc("Scheduler Settings") if frappe.db.exists("DocType", "Scheduler Settings") else frappe._dict()
     en = [s for s, f in [("Build","monitor_build"),("Rent","monitor_rent"),("Install","monitor_install"),("Maintain","monitor_maintain")] if cint(ss.get(f) if ss.get(f) is not None else 1)]
-    return {"resources": resources, "tasks": [t for t in scheduled if t.get("work_stream") in en], "unassigned": [t for t in unassigned if t.get("work_stream") in en], "enabled_streams": en}
+    vis = _apply_guardrails([t for t in scheduled if t.get("work_stream") in en])
+    return {"resources": resources, "tasks": vis, "unassigned": [t for t in unassigned if t.get("work_stream") in en], "enabled_streams": en}
 @frappe.whitelist()
 def apply_schedule_mutation(task_name, updates_dict, source_actor="Human UI"):
     updates = json.loads(updates_dict) if isinstance(updates_dict, str) else (updates_dict or {})
