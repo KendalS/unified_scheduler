@@ -1,0 +1,22 @@
+{
+  "doctype": "Page",
+  "name": "unified-scheduler",
+  "page_name": "unified-scheduler",
+  "title": "Unified Scheduler",
+  "module": "Unified Scheduler",
+  "standard": "Yes",
+  "roles": [
+    {
+      "role": "System Manager"
+    },
+    {
+      "role": "Projects Manager"
+    },
+    {
+      "role": "Manufacturing Manager"
+    },
+    {
+      "role": "Stock User"
+    }
+  ]
+}

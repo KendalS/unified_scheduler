@@ -1,0 +1,49 @@
+{
+  "doctype": "DocType",
+  "name": "Zone Capacity Rule",
+  "module": "Unified Scheduler",
+  "custom": 0,
+  "autoname": "field:service_zone",
+  "engine": "InnoDB",
+  "fields": [
+    {
+      "fieldname": "service_zone",
+      "label": "Service Dispatch Zone",
+      "fieldtype": "Link",
+      "options": "Territory",
+      "reqd": 1,
+      "unique": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "max_daily_crews",
+      "label": "Max Concurrent Field Crews",
+      "fieldtype": "Int",
+      "default": "2",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "max_daily_vehicles",
+      "label": "Max Vehicles Dispatched",
+      "fieldtype": "Int",
+      "default": "2",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "default_windshield_mins",
+      "label": "Default Zone Windshield Minutes",
+      "fieldtype": "Int",
+      "default": "45",
+      "in_list_view": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "doctype": "DocType",
+  "module": "Unified Scheduler",
+  "custom": 0,
+  "engine": "InnoDB",
+  "name": "Scheduler Operating Day",
+  "istable": 1,
+  "editable_grid": 1,
+  "fields": [
+    {
+      "fieldname": "day_of_week",
+      "label": "Day",
+      "fieldtype": "Select",
+      "options": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday",
+      "in_list_view": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "enabled",
+      "label": "Open",
+      "fieldtype": "Check",
+      "default": "1",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "start_time",
+      "label": "Start Time",
+      "fieldtype": "Time",
+      "default": "07:30:00",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "end_time",
+      "label": "End Time",
+      "fieldtype": "Time",
+      "default": "16:00:00",
+      "in_list_view": 1
+    }
+  ]
+}

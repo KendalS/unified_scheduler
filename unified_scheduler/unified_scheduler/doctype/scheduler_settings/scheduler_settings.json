@@ -1,0 +1,93 @@
+{
+  "doctype": "DocType",
+  "module": "Unified Scheduler",
+  "custom": 0,
+  "engine": "InnoDB",
+  "name": "Scheduler Settings",
+  "issingle": 1,
+  "fields": [
+    {
+      "fieldname": "operating_days",
+      "label": "7-Day Operating Hours",
+      "fieldtype": "Table",
+      "options": "Scheduler Operating Day"
+    },
+    {
+      "fieldname": "sec_sectors",
+      "label": "Monitored Sectors",
+      "fieldtype": "Section Break"
+    },
+    {
+      "fieldname": "monitor_build",
+      "label": "Fabrication (Build)",
+      "fieldtype": "Check",
+      "default": "1"
+    },
+    {
+      "fieldname": "monitor_rent",
+      "label": "Rental (Rent)",
+      "fieldtype": "Check",
+      "default": "1"
+    },
+    {
+      "fieldname": "cb_sec",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "monitor_install",
+      "label": "Site Install (Install)",
+      "fieldtype": "Check",
+      "default": "1"
+    },
+    {
+      "fieldname": "monitor_maintain",
+      "label": "Maintenance (Maintain)",
+      "fieldtype": "Check",
+      "default": "1"
+    },
+    {
+      "fieldname": "demo_section",
+      "label": "Demo & Sandbox Data",
+      "fieldtype": "Section Break"
+    },
+    {
+      "fieldname": "demo_crew_size",
+      "label": "Demo Crew Size",
+      "fieldtype": "Select",
+      "options": "6\n16",
+      "default": "16"
+    },
+    {
+      "fieldname": "demo_data_installed",
+      "label": "Demo Data Installed",
+      "fieldtype": "Check",
+      "default": "0",
+      "read_only": 1
+    },
+    {
+      "fieldname": "demo_prompt_dismissed",
+      "label": "First-Run Prompt Dismissed",
+      "fieldtype": "Check",
+      "default": "0",
+      "hidden": 1
+    },
+    {
+      "fieldname": "seed_demo_btn",
+      "label": "Install / Refresh Demo Data",
+      "fieldtype": "Button"
+    },
+    {
+      "fieldname": "delete_demo_btn",
+      "label": "Delete Demo Data",
+      "fieldtype": "Button"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1
+    }
+  ]
+}
