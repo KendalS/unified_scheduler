@@ -3,7 +3,7 @@ app_title = "Unified Scheduler"
 app_publisher = "K Scott"
 app_description = "A planning scheduler app for Build, Install, Maintain and Rent"
 app_email = "kendal.scott@gmail.com"
-app_license = "mit"
+app_license = "gpl-3.0"
 
 # Apps
 # ------------------
