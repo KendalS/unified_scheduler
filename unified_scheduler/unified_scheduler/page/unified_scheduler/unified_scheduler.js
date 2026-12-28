@@ -137,7 +137,7 @@ frappe.pages['unified-scheduler'].on_page_load = function(wrapper) {
   }
   function syncWindowPinButton() {
     $root.find('.us-window-pin-toggle')
-      .toggle(!state.tvMode)
+      .toggle(!state.tvMode && state.horizon <= 2)
       .toggleClass('btn-primary', state.showWindowPins)
       .toggleClass('btn-default', !state.showWindowPins)
       .text(state.showWindowPins ? 'Window Pins: On' : 'Window Pins: Off');
@@ -226,7 +226,8 @@ syncTvModeUI();
       const tentHrs = empTasks.filter(t => /^\[TENTATIVE/i.test(t.subject || '')).reduce((s, t) => s + (parseFloat(t.budgeted_hours) || 2), 0);
       const hrs = tentHrs > 0 ? `${firmHrs}h + ${tentHrs}h tentative` : `${firmHrs}h`;
       const ini = (emp.employee_name || 'U').split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase();
-      const $row = $(`<div class="us-grid-row" data-emp="${emp.name}"><div class="us-sticky-col us-crew-cell"><div class="us-avatar">${ini}</div><div><div class="us-crew-name">${frappe.utils.escape_html(emp.employee_name)}</div><div class="us-crew-meta">${hrs}</div></div></div><div class="us-day-track" style="display:grid;grid-template-columns:repeat(${cols.length}, 1fr);position:relative;"></div></div>`);
+      const pinRowClass = state.showWindowPins && state.horizon <= 2 ? 'us-window-pins-on' : '';
+      const $row = $(`<div class="us-grid-row ${pinRowClass}" data-emp="${emp.name}"><div class="us-sticky-col us-crew-cell"><div class="us-avatar">${ini}</div><div><div class="us-crew-name">${frappe.utils.escape_html(emp.employee_name)}</div><div class="us-crew-meta">${hrs}</div></div></div><div class="us-day-track" style="display:grid;grid-template-columns:repeat(${cols.length}, 1fr);position:relative;"></div></div>`);
       const $track = $row.find('.us-day-track');
       cols.forEach((c, idx) => $track.append(`<div class="us-bg-slot ${c.isWknd ? 'us-weekend-col' : (c.date === today ? 'us-today-col' : '')}" data-date="${c.date}" data-hour="${c.hour ?? 8}" style="grid-column:${idx + 1};grid-row:1 / -1;${c.isDayStart ? 'border-left:2px solid #94A3B8;' : ''}"></div>`));
       if (state.horizon <= 2 && state.showNowLine) {
@@ -300,7 +301,7 @@ syncTvModeUI();
   $root.on('click', '.us-nav-prev', () => { state.startDate = frappe.datetime.add_days(state.startDate, -state.horizon); load(); });
   $root.on('click', '.us-nav-next', () => { state.startDate = frappe.datetime.add_days(state.startDate, state.horizon); load(); });
   $root.on('click', '.us-nav-today', () => { state.startDate = frappe.datetime.get_today(); load(); });
-  $root.on('click', '.us-hz-grp button', function() { state.horizon = parseInt($(this).data('hz'), 10); $root.find('.us-hz-grp button').removeClass('btn-primary').addClass('btn-default'); $(this).removeClass('btn-default').addClass('btn-primary'); load(); });
+  $root.on('click', '.us-hz-grp button', function() { state.horizon = parseInt($(this).data('hz'), 10); $root.find('.us-hz-grp button').removeClass('btn-primary').addClass('btn-default'); $(this).removeClass('btn-default').addClass('btn-primary'); syncWindowPinButton(); load(); });
   $root.on('click', '.us-pg-first', () => { state.pageIdx = 0; render(); });
   $root.on('click', '.us-pg-prev', () => { $root.find('.us-timeline-scroll').animate({scrollTop: 0}, 180); });
   $root.on('click', '.us-pg-next', () => { $root.find('.us-timeline-scroll').animate({scrollTop: 12 * 52}, 180); });

@@ -13,6 +13,8 @@
 .us-crew-name{font-size:12px;font-weight:600;color:#0F172A;line-height:1.2;}
 .us-crew-meta{font-size:11px;color:#64748B;}
 .us-day-track{flex:1;min-height:52px;}
+.us-grid-row.us-window-pins-on .us-day-track{min-height:92px;grid-template-rows:92px;}
+.us-grid-row.us-window-pins-on .us-task-card{box-sizing:border-box;align-self:center;height:46px;}
 .us-bg-slot{grid-row:1;border-right:1px solid #F1F5F9;min-height:52px;}
 .us-today-col{background:#EFF6FF;}
 .us-now-line{position:absolute;top:0;bottom:0;width:2px;background:#EF4444;z-index:3;pointer-events:none;}
