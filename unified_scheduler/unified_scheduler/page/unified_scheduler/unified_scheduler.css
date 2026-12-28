@@ -34,3 +34,19 @@
 .us-unass-card{border:1px solid #CBD5E1;border-left:4px solid #0D9488;border-radius:6px;padding:6px 10px;background:#F8FAFC;cursor:grab;min-width:210px;}
 .us-inspector{background:#fff;border:1px solid #CBD5E1;border-radius:8px;padding:10px 14px;}
 .us-insp-top{display:flex;justify-content:space-between;align-items:center;}
+.us-window-bracket{position:absolute;height:0;border-top:1px solid currentColor;pointer-events:none;z-index:6;}
+.us-window-bracket.start-pin{top:calc(50% - 25px);color:#2563EB;}
+.us-window-bracket.finish-pin{top:calc(50% + 25px);color:#D97706;}
+.us-window-bracket.finish-pin.is-late{color:#DC2626;}
+.us-window-bracket:before,.us-window-bracket:after{content:"";position:absolute;top:0;height:12px;border-left:1px solid currentColor;}
+.us-window-bracket:before{left:0;}
+.us-window-bracket:after{right:0;}
+.us-window-bracket.finish-pin:before,.us-window-bracket.finish-pin:after{top:-12px;}
+.us-window-anchor{position:absolute;width:4px;height:4px;border-radius:50%;background:currentColor;}
+.us-window-bracket.start-pin .us-window-anchor{top:10px;}
+.us-window-bracket.finish-pin .us-window-anchor{top:-14px;}
+.us-window-anchor-start{left:0;transform:translate(-50%,-50%);}
+.us-window-anchor-end{right:0;transform:translate(50%,-50%);}
+.us-window-label{position:absolute;left:50%;padding:1px 5px;border:1px solid currentColor;border-radius:8px;background:#fff;color:inherit;font:700 9px/12px monospace;white-space:nowrap;transform:translateX(-50%);}
+.us-window-bracket.start-pin .us-window-label{bottom:4px;}
+.us-window-bracket.finish-pin .us-window-label{top:4px;}

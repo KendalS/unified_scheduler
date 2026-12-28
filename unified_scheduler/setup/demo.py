@@ -1,6 +1,26 @@
 import frappe
 from frappe.utils import today, add_days, cint
+from datetime import datetime, timedelta
+
 EXTRA = [("DEMO-EMP-13","Aiden","Kowalski"),("DEMO-EMP-14","Freya","Lindqvist"),("DEMO-EMP-15","Tariq","Al-Mansoor"),("DEMO-EMP-16","Hannah","O'Connor")]
+CREW_ASSIGNMENTS_6 = (0, 1, 1, 2, 3, 4, 5, 5, 2, 4, 5, 3, 3, 5, 5, 0, 0, 4)
+CREW_ASSIGNMENTS_16 = (0, 1, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+
+
+def _assign_demo_crew_and_windows(tasks, crew):
+    if not crew:
+        frappe.throw("Seed demo data requires at least one active employee.")
+
+    assignments = CREW_ASSIGNMENTS_6 if len(crew) <= 6 else CREW_ASSIGNMENTS_16
+    for index, task in enumerate(tasks):
+        task["assigned_employee"] = crew[assignments[index % len(assignments)] % len(crew)]
+        start = datetime.fromisoformat(task["scheduled_start_dt"])
+        end = datetime.fromisoformat(task["scheduled_end_dt"])
+        day_open = start.replace(hour=7, minute=30, second=0, microsecond=0)
+        day_close = end.replace(hour=17, minute=0, second=0, microsecond=0)
+        task["arrival_start_dt"] = max(day_open, start - timedelta(minutes=30))
+        task["arrival_end_dt"] = start + timedelta(minutes=30)
+        task["hard_finish_dt"] = min(end + timedelta(minutes=30), day_close)
 
 @frappe.whitelist()
 def seed_demo_data(preset="All 4 Combined", crew_size=None):
@@ -20,7 +40,6 @@ def seed_demo_data(preset="All 4 Combined", crew_size=None):
     for t in frappe.get_all("Task", filters={"idempotency_key": ["like", "DEMO-V%"]}, pluck="name"):
         frappe.db.delete("Schedule Change Log", {"task": t}); frappe.delete_doc("Task", t, force=1, ignore_permissions=True)
     d0, d1, d2, d3, d4 = today(), add_days(today(), 1), add_days(today(), 2), add_days(today(), 3), add_days(today(), 4)
-    w = lambda i: act[i % len(act)]
     tasks = [
         {"subject": "CNC Panel Batch #104 - Custom Joinery", "work_stream": "Build", "service_zone": "West Industrial", "scheduled_start_dt": f"{d0} 08:00:00", "scheduled_end_dt": f"{d0} 12:00:00", "budgeted_hours": 4.0, "status": "Working"},
         {"subject": "Laser-Cut Steel Bar Frames & Jig Weld", "work_stream": "Build", "service_zone": "West Industrial", "scheduled_start_dt": f"{d1} 08:00:00", "scheduled_end_dt": f"{d1} 12:00:00", "budgeted_hours": 4.0, "status": "Open"},
@@ -38,9 +57,10 @@ def seed_demo_data(preset="All 4 Combined", crew_size=None):
         {"subject": "AS/NZS 3760 Electrical Tag & Glycol Flush", "work_stream": "Maintain", "service_zone": "Inner Metro", "scheduled_start_dt": f"{d2} 09:00:00", "scheduled_end_dt": f"{d2} 12:00:00", "budgeted_hours": 3.0, "status": "Open"},
         {"subject": "Operable Wall Acoustic Seal Replacement", "work_stream": "Maintain", "service_zone": "South Harbour", "scheduled_start_dt": f"{d2} 13:00:00", "scheduled_end_dt": f"{d2} 16:00:00", "budgeted_hours": 3.0, "status": "Open"},
         {"subject": "CNC Spindle Calibration & Dust Extractor PM", "work_stream": "Maintain", "service_zone": "West Industrial", "scheduled_start_dt": f"{d4} 08:00:00", "scheduled_end_dt": f"{d4} 12:00:00", "budgeted_hours": 4.0, "status": "Open"},
-        {"subject": "[PREP] Acoustic Stage Deck (24 pcs)", "work_stream": "Rent", "service_zone": "West Industrial", "assigned_employee": w(8), "scheduled_start_dt": f"{d0} 13:00:00", "scheduled_end_dt": f"{d0} 15:30:00", "budgeted_hours": 2.5, "status": "Completed"},
+        {"subject": "[PREP] Acoustic Stage Deck (24 pcs)", "work_stream": "Rent", "service_zone": "West Industrial", "scheduled_start_dt": f"{d0} 13:00:00", "scheduled_end_dt": f"{d0} 15:30:00", "budgeted_hours": 2.5, "status": "Completed"},
         {"subject": "[DELIVERY] Civic Centre AV Truss Run", "work_stream": "Rent", "service_zone": "South Harbour", "scheduled_start_dt": f"{d1} 08:30:00", "scheduled_end_dt": f"{d1} 10:30:00", "budgeted_hours": 2.0, "status": "Open"},
     ]
+    _assign_demo_crew_and_windows(tasks, act)
     for i, t in enumerate(tasks): frappe.get_doc({"doctype": "Task", "idempotency_key": f"DEMO-V10-{d0}-{i}", "source_actor": "System Rule", "exp_start_date": t["scheduled_start_dt"], "exp_end_date": t["scheduled_end_dt"], **t}).insert(ignore_permissions=True)
     frappe.db.set_single_value("Scheduler Settings", {"demo_data_installed": 1, "demo_prompt_dismissed": 1, "demo_crew_size": str(sz)})
     frappe.db.commit()

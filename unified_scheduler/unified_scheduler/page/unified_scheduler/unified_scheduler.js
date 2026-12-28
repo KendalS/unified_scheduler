@@ -1,8 +1,4 @@
 if (!document.getElementById('us-inline-css')) $('head').append('<style id="us-inline-css">' + ".us-wrap{display:flex;flex-direction:column;gap:10px;padding:10px;background:#F8FAFC;min-height:82vh;font-family:inherit;}\n.us-top-hdr{display:flex;justify-content:space-between;align-items:center;background:#fff;padding:8px 12px;border:1px solid #E2E8F0;border-radius:8px;}\n.us-group{display:flex;align-items:center;gap:8px;}\n.us-grid-panel{background:#fff;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden;}\n.us-timeline-scroll{overflow-x:auto;position:relative;}\n.us-timeline-top,.us-grid-row{display:flex;min-width:980px;border-bottom:1px solid #E2E8F0;}\n.us-sticky-col{box-sizing:border-box;width:175px;min-width:175px;position:sticky;left:0;background:#fff;z-index:4;border-right:1px solid #CBD5E1;padding:6px 10px;}\n.us-col-hdr{min-width:0;box-sizing:border-box;background:#F8FAFC;font-weight:700;font-size:12px;text-align:center;padding:4px 2px;border-right:1px solid #F1F5F9;}\n.us-subbar{font-size:10px;font-weight:500;color:#64748B;margin-top:2px;}\n.us-timeline-head{flex:1;}\n.us-crew-cell{display:flex;align-items:center;gap:8px;min-height:52px;}\n.us-avatar{width:28px;height:28px;border-radius:50%;background:#1E293B;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}\n.us-crew-name{font-size:12px;font-weight:600;color:#0F172A;line-height:1.2;}\n.us-crew-meta{font-size:11px;color:#64748B;}\n.us-day-track{flex:1;min-height:52px;}\n.us-bg-slot{min-width:0;box-sizing:border-box;grid-row:1/-1;border-right:1px solid #F1F5F9;min-height:52px;}\n.us-today-col{background:#EFF6FF;}\n.us-weekend-col{background:#F1F5F9;}\n.us-now-line{position:absolute;top:0;bottom:0;width:0;border-left:1px solid rgba(220,38,38,0.75);z-index:12;pointer-events:none;}.us-wrap{height:calc(100vh - 4px)!important;padding-bottom:2px!important;min-height:0!important;display:flex!important;flex-direction:column!important;}.us-day-stack{display:flex;flex-direction:row;align-items:stretch;gap:2px;padding:3px 2px;min-width:0;z-index:2;}.us-day-stack .us-task-card{flex:1 1 0;min-width:0;margin:0!important;padding:4px 5px!important;display:flex;flex-direction:column;justify-content:center;}.us-grid-panel{flex:1 1 auto!important;min-height:0!important;display:flex!important;flex-direction:column!important;}.us-timeline-scroll{flex:1 1 auto!important;min-height:0!important;overflow-x:auto!important;overflow-y:auto!important;display:flex!important;flex-direction:column!important;}.us-lanes-body{flex:1 1 auto!important;}.us-status-bar{margin-top:auto!important;flex-shrink:0!important;border-top:1px solid #E2E8F0!important;background:#F8FAFC!important;z-index:20!important;}\n.us-task-card{min-width:0;border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;border-left:3px solid #2563EB;background:#DBEAFE;color:#1E3A8A;box-shadow:0 1px 2px rgba(0,0,0,.06);overflow:hidden;}\n.us-stream-Build{background:#FEF3C7;border-left-color:#D97706;color:#78350F;}\n.us-stream-Install{background:#DCFCE7;border-left-color:#16A34A;color:#14532D;}\n.us-stream-Maintain{background:#FCE7F3;border-left-color:#DB2777;color:#831843;}\n.us-stream-Rent{background:#CCFBF1;border-left-color:#0D9488;color:#134E4A;}\n.us-task-completed{opacity:.65;text-decoration:line-through;}\n.us-task-awaiting{background:#FEF3C7!important;border:1.5px dashed #D97706!important;border-left:4px solid #D97706!important;color:#92400E!important;}\n.us-task-tentative{opacity:.88;border:2px dotted #0D9488!important;background:#F0FDFA!important;color:#115E59!important;}.us-task-overdue{border:1.5px solid #DC2626!important;border-left:4px solid #DC2626!important;}.us-30d-cell{display:flex;align-items:center;justify-content:center;gap:3px;height:100%;min-height:46px;cursor:pointer;z-index:2;border-radius:4px;}.us-30d-cell:hover{background:rgba(37,99,235,0.08);}.us-30d-dot{width:8px;height:8px;border-radius:50%;display:inline-block;}.us-travel-spacer{position:absolute;top:7px;bottom:7px;background:repeating-linear-gradient(45deg,#F1F5F9,#F1F5F9 4px,#CBD5E1 4px,#CBD5E1 8px);border:1px solid #94A3B8;border-radius:4px;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3;overflow:hidden;}.us-travel-lbl{background:#FFFFFF;border:1px solid #CBD5E1;border-radius:8px;padding:0 4px;font-size:9px;font-weight:700;color:#475569;line-height:1.2;white-space:nowrap;}.us-soft-start{position:absolute;top:5px;bottom:5px;background:rgba(59,130,246,0.08);border:1.5px dashed #3B82F6;border-right:none;border-radius:5px 0 0 5px;font-size:9px;font-weight:700;color:#1D4ED8;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:1;}.us-soft-finish{position:absolute;top:5px;bottom:5px;background:rgba(59,130,246,0.08);border:1.5px dashed #3B82F6;border-left:none;border-radius:0 5px 5px 0;font-size:9px;font-weight:700;color:#1D4ED8;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:1;}.us-warn-pill{background:#FEF2F2;border:1px solid #DC2626;color:#B91C1C;border-radius:3px;padding:0 3px;font-size:9px;font-weight:700;margin-left:3px;}\n.us-act-pill{background:rgba(15,23,42,.12);padding:1px 4px;border-radius:3px;font-size:9px;font-weight:700;}\n.us-card-l2{font-size:10px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}\n.us-status-bar{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:#F8FAFC;font-size:12px;}\n.us-pg-nav,.us-quick-chips{display:flex;align-items:center;gap:4px;}\n.us-pg-btn{border:1px solid #CBD5E1;background:#fff;border-radius:4px;padding:1px 6px;cursor:pointer;}\n.us-pg-input{width:38px;text-align:center;border:1px solid #CBD5E1;border-radius:4px;padding:1px;}\n.us-unassigned-tray{background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:10px 12px;}\n.us-tray-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}\n.us-tray-cards{display:flex;flex-wrap:wrap;gap:8px;}\n.us-unass-card{border:1px solid #CBD5E1;border-left:4px solid #0D9488;border-radius:6px;padding:6px 10px;background:#F8FAFC;cursor:grab;min-width:210px;}\n.us-inspector{background:#fff;border:1px solid #CBD5E1;border-radius:8px;padding:10px 14px;}\n.us-insp-top{display:flex;justify-content:space-between;align-items:center;}" + '</style>');
-if (!document.getElementById('us-window-pin-css')) {
-  $('head').append('<style id="us-window-pin-css">.us-window-pin-range{position:absolute;height:3px;border-radius:2px;pointer-events:none;z-index:5;}.us-window-pin-range.us-window-start-pin{top:1px;background:#2563EB;color:#2563EB;}.us-window-pin-range.us-window-finish-pin{bottom:1px;background:#D97706;color:#D97706;}.us-window-pin-range i{position:absolute;top:-3px;height:9px;border-left:1px solid currentColor;}.us-window-pin-range .us-window-expected-pin{top:-4px;height:11px;border-left:2px solid #0F172A;}</style>');
-}
-
 frappe.pages['unified-scheduler'].on_page_load = function(wrapper) {
   const tvMode = new URLSearchParams(window.location.search).get('tv') === '1' ? 1 : 0;
   const page = frappe.ui.make_app_page({ parent: wrapper, title: 'Unified Scheduler', single_column: true });
@@ -118,24 +114,30 @@ frappe.pages['unified-scheduler'].on_page_load = function(wrapper) {
   }
   function windowPinHtml(t, date, firstCol, colPct) {
     if (!state.showWindowPins || state.horizon > 2 || firstCol < 0) return '';
+    const hasWindow = ['arrival_start_dt', 'arrival_end_dt', 'hard_start_dt', 'hard_finish_dt']
+      .some(field => Boolean(t[field]));
+    if (!hasWindow) return '';
     const pairs = [
-      ['start', t.earliest_start_dt, t.expected_start_dt, t.latest_start_dt],
-      ['finish', t.earliest_finish_dt, t.expected_finish_dt, t.latest_finish_dt]
+      ['start', t.earliest_start_dt, t.latest_start_dt],
+      ['finish', t.earliest_finish_dt, t.latest_finish_dt]
     ];
-    return pairs.map(([kind, earliest, expected, latest]) => {
-      if (![earliest, expected, latest].every(value => value && value.slice(0, 10) === date)) return '';
+    return pairs.map(([kind, earliest, latest]) => {
+      if (!earliest || !latest || earliest.slice(0, 10) !== date || latest.slice(0, 10) !== date) return '';
       const hour = value => parseInt(value.slice(11, 13), 10) + parseInt(value.slice(14, 16) || '0', 10) / 60;
       const low = Math.max(6, hour(earliest)), high = Math.min(18, hour(latest));
       if (high < low) return '';
-      const expectedHour = Math.max(low, Math.min(high, hour(expected)));
       const left = (firstCol + low - 6) * colPct, width = Math.max(0.15, (high - low) * colPct);
-      const expectedLeft = high === low ? 50 : ((expectedHour - low) / (high - low)) * 100;
-      const title = `${kind === 'start' ? 'Start' : 'Finish'} window: ${earliest.slice(11, 16)} / ${expected.slice(11, 16)} / ${latest.slice(11, 16)} (earliest / expected / latest)`;
-      return `<div class="us-window-pin-range us-window-${kind}-pin" title="${frappe.utils.escape_html(title)}" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%;"><i style="left:0;"></i><i class="us-window-expected-pin" style="left:${expectedLeft.toFixed(2)}%;"></i><i style="right:0;"></i></div>`;
+      const label = `${earliest.slice(11, 16)}–${latest.slice(11, 16)}`;
+      const expectedEnd = String(t.exp_end_date || '').replace('T', ' ');
+      const latestFinish = String(latest).replace('T', ' ');
+      const isLate = kind === 'finish' && expectedEnd > latestFinish;
+      const title = `${kind === 'start' ? 'Start' : 'Finish'} window: ${label}`;
+      return `<div class="us-window-bracket ${kind}-pin ${isLate ? 'is-late' : ''}" title="${frappe.utils.escape_html(title)}" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%;"><i class="us-window-anchor us-window-anchor-start"></i><i class="us-window-anchor us-window-anchor-end"></i><span class="us-window-label">${frappe.utils.escape_html(label)}</span></div>`;
     }).join('');
   }
   function syncWindowPinButton() {
     $root.find('.us-window-pin-toggle')
+      .toggle(!state.tvMode)
       .toggleClass('btn-primary', state.showWindowPins)
       .toggleClass('btn-default', !state.showWindowPins)
       .text(state.showWindowPins ? 'Window Pins: On' : 'Window Pins: Off');
@@ -248,12 +250,7 @@ syncTvModeUI();
           let anchorHr = sh + (parseInt(sDt.slice(14, 16) || '0', 10) / 60);
           if (state.showWindowPins && t.arrival_start_dt && t.arrival_start_dt.slice(0, 10) === effDate && t.arrival_start_dt < sDt) {
             const aHr = parseInt(t.arrival_start_dt.slice(11, 13), 10) + (parseInt(t.arrival_start_dt.slice(14, 16) || '0', 10) / 60);
-            if (dayFirstCol >= 0 && anchorHr > aHr) {
-              const effA = Math.max(6, aHr), wp = (anchorHr - effA) * cp, lp = (dayFirstCol + (effA - 6)) * cp;
-              const lbl = `from ${t.arrival_start_dt.slice(11,16).replace(/^0/, '')}`;
-              $track.append(`<div class="us-soft-start" title="Soft Start: ${lbl} (Hard start ${sDt.slice(11,16)})" style="left:${lp.toFixed(2)}%;width:${wp.toFixed(2)}%;">${state.horizon === 1 ? lbl : ''}</div>`);
-              anchorHr = effA;
-            }
+            if (dayFirstCol >= 0 && anchorHr > aHr) anchorHr = Math.max(6, aHr);
           }
           const prevT = tIdx > 0 ? sortedEmp[tIdx - 1] : null, nextT = tIdx + 1 < sortedEmp.length ? sortedEmp[tIdx + 1] : null;
           const prevDate = prevT ? (prevT.is_overdue ? today : (prevT.scheduled_start_dt || '').slice(0, 10)) : '';
@@ -264,12 +261,6 @@ syncTvModeUI();
           if (inTrv > 0 && dayFirstCol >= 0 && anchorHr > 6) {
             const trvHrs = inTrv / 60, stH = Math.max(6, anchorHr - trvHrs), wp = (anchorHr - stH) * cp, lp = (dayFirstCol + (stH - 6)) * cp;
             if (wp > 0.2) $track.append(`<div class="us-travel-spacer" title="${isRent ? 'Depot Outbound' : 'Site Travel'}: ${inTrv}m travel" style="left:${lp.toFixed(2)}%;width:${wp.toFixed(2)}%;"><span class="us-travel-lbl">${state.horizon === 1 ? inTrv + 'm travel' : inTrv + 'm'}</span></div>`);
-          }
-          const softSpan = (t.arrival_start_dt && t.arrival_start_dt.slice(0, 10) === effDate && t.arrival_start_dt < sDt) ? ((sh + parseInt(sDt.slice(14, 16) || '0', 10) / 60) - (parseInt(t.arrival_start_dt.slice(11, 13), 10) + parseInt(t.arrival_start_dt.slice(14, 16) || '0', 10) / 60)) : 0;
-          if (state.showWindowPins && isRent && softSpan > 0 && dayFirstCol >= 0) {
-            const eHr = eh + (parseInt(eDt.slice(14, 16) || '0', 10) / 60), enH = Math.min(18, eHr + softSpan), wp = (enH - eHr) * cp, lp = (dayFirstCol + (eHr - 6)) * cp;
-            const endTot = Math.round(enH * 60), fLbl = `to ${Math.floor(endTot / 60)}:${String(endTot % 60).padStart(2, '0')}`;
-            if (wp > 0.2) $track.append(`<div class="us-soft-finish" title="Soft Finish Window: ${fLbl}" style="left:${lp.toFixed(2)}%;width:${wp.toFixed(2)}%;">${state.horizon === 1 ? fLbl : ''}</div>`);
           }
           const pins = windowPinHtml(t, effDate, dayFirstCol, cp);
           if (pins) $track.append(pins);
@@ -318,6 +309,7 @@ syncTvModeUI();
   $root.on('click', '.us-chip-unass', () => { state.showTray = !state.showTray; render(); });
   $root.on('click', '.us-insp-close', () => { state.selectedTask = null; renderInspector(); });
   $root.on('click', '.us-window-pin-toggle', () => {
+    if (state.tvMode) return;
     state.showWindowPins = !state.showWindowPins;
     if (!state.tvMode) localStorage.setItem('us_show_window_pins', state.showWindowPins ? '1' : '0');
     syncWindowPinButton();
